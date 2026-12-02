@@ -4,7 +4,9 @@ sql-db
 
 # next.js
 .next/
+.next-admin/
 out/
+out-admin/
 
 # production
 build/
@@ -37,3 +39,9 @@ pnpm-debug.log*
 # system files
 .DS_Store
 Thumbs.db
+
+# admin Android app (separate APK): generated web assets + local Gradle state
+android-admin/app/src/main/assets/public/
+android-admin/app/build/
+android-admin/.gradle/
+android-admin/local.properties

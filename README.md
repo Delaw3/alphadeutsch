@@ -163,6 +163,94 @@ stored in `verification_challenges` (`migrations/004_verification_challenges.sql
 when the MySQL store is active, so the gate can be enabled once that migration is
 applied; the in-memory rate limits remain per-instance.
 
+## Admin app (separate Android application)
+
+The administrator console is a **separate application**, not a screen inside the
+student app:
+
+| | Student app | Admin app |
+| --- | --- | --- |
+| Application ID | `com.alphadeutsch.app` | **`com.alphadeutsch.admin`** |
+| Label | Alpha Deutsch | Alpha Deutsch Admin |
+| Android project | `android/` | **`android-admin/`** |
+| Web bundle | `out/` (`*.tsx` routes) | **`out-admin/`** (`*.admin.tsx` routes) |
+| Sign-in | `/api/auth/signin` (students) | **`/api/admin/auth/signin`** (administrators) |
+| Session storage | `sessions` table, cookie + Bearer | **`admin_sessions`** table, Bearer only |
+| Token storage on device | Keystore key `sessionToken` | **Keystore keys `adminToken` / `adminLeftAt`** |
+
+Both APKs install side by side. The student app, website and their APIs are
+untouched: admin files are named `*.admin.tsx` and are invisible to the normal
+build, while admin-only builds ignore every non-`*.admin.tsx` route.
+
+**Administrators come from `stud2022`** (`adminlevel='Yes'`, `status='Active'`;
+`super='1'` → super-admin, `super='0'` → admin). That eligibility is re-read from
+the database on **every** protected request, so revoking `adminlevel` in the
+portal ends the session immediately. There is no admin sign-up anywhere.
+
+Progressive password migration: the first successful admin login verifies the
+submitted password against the **untouched** legacy `stud2022.killer` value and
+stores a bcrypt hash (cost 12) in `admin_credentials`. From then on bcrypt is the
+only accepted credential — a failed bcrypt check never falls back to the legacy
+hash. The legacy formula is **confirmed as `plain: md5(password)`** (verified
+2026-11-27 against a real administrator, see `docs/legacy-md5-verification.md`) and
+enabled with `ADMIN_LEGACY_MD5_LAYOUT=plain`; any environment without that
+variable refuses administrator sign-in (`503 admin-migration-disabled`) by design.
+
+Background auto-lock: leaving the app records a timestamp in Keystore **and** a
+localStorage mirror (timestamp only — never a token). Returning before the
+configured limit resumes the session; **at exactly the limit or more** the token
+is revoked, all local admin state is cleared and a fresh sign-in is required —
+including after the Android process was killed. Active use never triggers it.
+The limit is `ADMIN_TIME_OUT` minutes (default 5, range 1–1440). Because the
+admin app is a static bundle, this value is compiled in: rebuild/redeploy the
+admin app after changing it. The absolute 12-hour session lifetime
+(`ADMIN_SESSION_TTL_HOURS`) is a separate server-side limit.
+
+Theme (Dark · Light · System): one switch — `.dark` on `<html>` — drives the
+semantic tokens in `globals.css` (`--app-*` plus the admin-only `--admin-*` status
+colours and card shadow). A pre-paint script applies the stored preference before
+the first frame (no flash), `AdminThemeProvider` mirrors it to the native status
+bar and the PWA theme colour, and the selector lives in **More → Appearance**.
+The preference is stored in `localStorage` under `alphadeutsch-admin-theme`
+(separate from authentication: tokens are Keystore-only and never in
+localStorage). Admin screens: `/dashboard`, `/students`, `/courses`, `/results`,
+`/more` — all behind the same guard and shell (header + bottom tabs).
+
+`/students` is a live, read-only directory of `stud2022` served by
+`GET /api/admin/students?q=&limit=&offset=` (name / registration number / e-mail
+search, wildcards escaped, 30 per page, `killer` never selected).
+
+`/users` lists the **mobile app accounts** (`users`) via
+`GET /api/admin/users?q=&filter=&limit=&offset=` and labels each one by its real
+relationship to a student record: `student` (linked), `pending` (role student,
+not linked yet) or `not-student`, with a summary block and filter chips. It is
+reachable from the **App users** card on the dashboard.
+
+Database: requires `migrations/006_admin_auth.sql` (`admin_credentials`,
+`admin_sessions`). It is additive and touches no existing table. **Applied to the
+local `alphadeutsch` database on 2026-11-27** via `scripts/run-migration.mjs`
+(000–005 skipped, only 006 executed and recorded); the hosted database still needs
+the same two statements.
+
+```bash
+# 1. Build the admin web bundle + stage it into android-admin/
+NEXT_PUBLIC_API_BASE_URL=https://alphadeutsch.vercel.app npm run build:mobile:admin
+
+# 2. Build the admin APK (JDK 21 required; Gradle 9.x is NOT compatible with AGP 8)
+cd android-admin
+JAVA_HOME="/c/Users/<you>/.jdks/jbr-21.0.11" ./gradlew assembleDebug
+
+# 3. Install next to the student app (different applicationId)
+adb install -r android-admin/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Browser preview of the admin app only (no student screens are served):
+
+```bash
+NEXT_PUBLIC_API_BASE_URL=https://alphadeutsch.vercel.app npm run dev:admin
+```
+
+
 ## Screens
 
 All signed-in screens render inside the mobile shell (`MobileScreen`): app bar

@@ -61,4 +61,15 @@ export const RATE_LIMITS = {
   verify: { limit: 10, windowMs: 10 * 60_000 },
   resend: { limit: 3, windowMs: 10 * 60_000 },
   forgot: { limit: 3, windowMs: 10 * 60_000 },
+  /**
+   * Administrator sign-in (separate mobile admin app). Kept apart from the
+   * student presets so tuning one never changes the other's behaviour.
+   * Per IP, then per e-mail (the e-mail bucket is keyed by the normalised address).
+   */
+  /**
+   * Per e-mail bucket. Must stay above ADMIN_MAX_FAILED_LOGINS (5) so the
+   * account lockout answers 423 before the e-mail bucket answers 429.
+   */
+  adminSignin: { limit: 10, windowMs: 15 * 60_000 },
+  adminEmail: { limit: 10, windowMs: 15 * 60_000 },
 } as const;

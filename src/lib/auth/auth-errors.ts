@@ -28,6 +28,11 @@ export type AuthErrorCode =
   | "reset-token-invalid"
   | "account-not-found"
   | "provider-error"
+  | "admin-migration-disabled"
+  | "not-found"
+  | "conflict"
+  | "payload-too-large"
+  | "unsupported-media-type"
   | "store-error";
 
 export class AuthError extends Error {

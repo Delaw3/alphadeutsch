@@ -1,5 +1,78 @@
 # Alpha Deutsch App — Project State
 
+## Phase 3B: Admin dashboard modernization + Dark/Light/System theme (2026-11-27)
+
+- Admin app shell (`src/components/admin/AdminShell.tsx`): brand header (official
+  mark, "Alpha Deutsch / Admin") with refresh (contributed by the data screen) and
+  a **notifications bell** (sheet with an honest empty state — no invented items);
+  sign-out moved to **More → Security**. Bottom tabs
+  **Dashboard · Students · Courses · Results · More** with
+  a gold active pill. Guard moved from the dashboard to `(admin)/layout.admin.tsx`;
+  `/login` moved out of the group so it is never wrapped by the guard.
+- Screens: dashboard rebuilt to the approved navy-and-gold reference (hero with
+  cap/books mark, 2×2 KPIs, Course Fees with progress bar, Quick Actions —
+  Manage Courses · Registrations · Reports, **no Add Student**, recent
+  registrations from real data). **`/students` is a live read-only directory**
+  (`GET /api/admin/students`: server-side search over name, reg-no and e-mail,
+  30 per page with "Load more", debounced input, skeleton/empty/error states,
+  never selects `killer`/`reset_token`). An **App users** card on the dashboard
+  opens `/users`: the mobile `users` accounts with their real state — **Student**
+  (linked), **Pending** (role student, not linked) and **Not student** — plus
+  filter chips with live counts, search and paging (`GET /api/admin/users`).
+  `/courses` and `/results` remain placeholders (no invented figures); `/more`
+  hosts appearance, security, about.
+- Theme system: `src/lib/admin/admin-theme.ts` (pure) + `AdminThemeProvider`
+  (preference persisted in `localStorage["alphadeutsch-admin-theme"]`, separate
+  from auth), pre-paint script in `layout.admin.tsx` (no flash), live
+  `prefers-color-scheme` following for "system", native status bar + PWA chrome
+  synced. Semantic admin tokens (`--admin-success|warning|danger|gold-soft`,
+  card shadow, hero sheen) added to `globals.css`; `.admin-card`/`.admin-hero`
+  primitives centralise surface, depth and the smooth transition. Dashboard
+  route counts/contract unchanged (`counts`, `money`, `recent`).
+- Verified: `tsc` 0 · lint 41 (pre-existing only) · tests **191/191** (+8 theme
+  cases incl. executing the real pre-paint script) · admin export 8 routes ·
+  debug APK built · student export unchanged (45 html / 24 course routes) and
+  `android/` byte-identical.
+
+## Phase 3A: Separate mobile admin application (2026-11-27)
+
+**New, independent app** — `com.alphadeutsch.admin` / "Alpha Deutsch Admin", built
+from `android-admin/` with the `*.admin.tsx` route subset exported to `out-admin/`.
+The student app (`android/`, `out/`) and the website are unchanged: admin files are
+invisible to the normal build, and the admin build ignores the student routes.
+
+- Backend (`/api/admin/auth/signin|signout|session`, `/api/admin/dashboard`):
+  Bearer-only, admin identity re-derived from `stud2022` (`adminlevel='Yes'`,
+  `status='Active'`, `super='1'` → super-admin) on every request. Separate
+  `admin_sessions` (SHA-256 of a 256-bit token, 12-hour absolute TTL). Login is
+  rate-limited per IP and per e-mail plus a 5-failure/15-minute DB lockout.
+- Progressive MD5 → bcrypt: verified legacy password → bcrypt (cost 12) written to
+  `admin_credentials` with a compare-and-swap, concurrent first logins safe, the
+  original `stud2022.killer` never read into or modified. bcrypt always wins
+  afterwards; a failed bcrypt check never falls back.
+- Legacy formula **confirmed** (2026-11-27, `scripts/verify-legacy-md5.mjs` against
+  a real administrator): `plain: md5(password)` → `ADMIN_LEGACY_MD5_LAYOUT=plain`.
+  Without that variable the flow stays disabled and answers
+  `503 admin-migration-disabled`; see `docs/legacy-md5-verification.md`.
+- `migrations/006_admin_auth.sql` (`admin_credentials`, `admin_sessions`): additive
+  only. **Applied to the local `alphadeutsch` database on 2026-11-27** with
+  `scripts/run-migration.mjs` (000–005 skipped, only 006 executed, version row
+  recorded; pre/post digests proved `stud2022.killer`, `users` and `sessions`
+  unchanged). The hosted/production database is still pending the same statements.
+- Background auto-lock: background moment persisted in Keystore + a localStorage
+  timestamp mirror (never a token), evaluated on every return and on cold start;
+  `elapsed >= ADMIN_TIME_OUT` (default 5 minutes) revokes the token, clears local
+  state and requires login. Exactly the configured limit triggers it; active use
+  never does. The value is build-time for the static admin app.
+- Admin UI: dark-only console (login, guarded dashboard with identity, role,
+  read-only counts, logout), Android Keystore storage with its own key namespace.
+- Tests: `tests/auth/admin-auth|admin-sessions|admin-away.test.mjs` (40 new cases:
+  migration, no-fallback, concurrency, lockout, rate limit, store failures,
+  session/authorization boundaries, default 5-minute boundary incl. exactly 300000ms,
+  configurable-limit cases).
+  Full suite **180/180**; `tsc --noEmit` clean; both exports and the admin APK
+  build verified locally.
+
 ## Phase 2C: E-mail OTP UI (2026-11-25)
 
 - `/verify-email` (`src/app/(auth)/verify-email/page.tsx`): six-cell code entry
