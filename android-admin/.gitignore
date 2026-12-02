@@ -1,0 +1,57 @@
+# Android Admin — com.alphadeutsch.admin
+
+# Gradle and build output
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Compiled artefacts
+*.apk
+*.aar
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+
+# Machine-specific configuration
+local.properties
+
+# IDE state
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# Legacy build folders
+bin/
+gen/
+out/
+
+# Signing material — never commit
+*.jks
+*.keystore
+keystore.properties
+
+# Capacitor-generated files — recreate with cap sync/build
+capacitor-cordova-android-plugins/
+app/src/main/assets/public/
+app/src/main/assets/capacitor.config.json
+app/src/main/assets/capacitor.plugins.json
+app/src/main/res/xml/config.xml
+
+# Lint and tooling output
+lint/intermediates/
+lint/generated/
+lint/outputs/
+lint/tmp/
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots
+fastlane/test_output
+fastlane/readme.md
+.navigation/
+vcs.xml
